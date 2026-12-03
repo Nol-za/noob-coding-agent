@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .githooks/shell-guard.mjs",
+            "statusMessage": "shell-guard",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

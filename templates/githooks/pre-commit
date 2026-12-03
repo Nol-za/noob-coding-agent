@@ -1,0 +1,3 @@
+#!/bin/sh
+# noob-coding-agent: commit 전 검사. 고치지 말고 원인을 고친다(--no-verify 금지).
+exec node "$(dirname "$0")/guard.mjs" pre-commit

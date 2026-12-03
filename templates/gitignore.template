@@ -1,0 +1,22 @@
+# 비밀값: OWNER가 직접 만든다. 모델은 .env.example만 다룬다.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 개인 파일 (Git에 넣지 않는다)
+owner/
+_owner/
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.override.md
+
+# 시험·임시·빌드
+.test-tmp/
+node_modules/

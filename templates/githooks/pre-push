@@ -1,0 +1,3 @@
+#!/bin/sh
+# noob-coding-agent: push 전 검사(force·지우기, 기본 브랜치 병합 규칙, 시험).
+exec node "$(dirname "$0")/guard.mjs" pre-push "$@"

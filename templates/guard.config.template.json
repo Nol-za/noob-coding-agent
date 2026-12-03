@@ -1,0 +1,44 @@
+{
+  "defaultBranch": "main",
+  "planIdPattern": "\\[plan [0-9]+\\]",
+  "exceptionPattern": "\\[owner-direct: .+\\]",
+  "personalFiles": [
+    "_owner/",
+    "owner/",
+    ".claude/settings.local.json",
+    "CLAUDE.local.md",
+    "AGENTS.override.md",
+    ".test-tmp/"
+  ],
+  "secretFiles": [
+    ".env",
+    ".env.*",
+    "!.env.example",
+    "!.env.sample",
+    "!.env.template",
+    ".dev.vars",
+    ".dev.vars.*",
+    "!.dev.vars.example",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
+    ".git-credentials"
+  ],
+  "secretPatterns": [
+    "-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "\\bAKIA[0-9A-Z]{16}\\b",
+    "\\bgh[pousr]_[A-Za-z0-9]{36,}",
+    "\\bgithub_pat_[A-Za-z0-9_]{22,}",
+    "\\bsk-(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{20,}",
+    "\\b[sr]k_(?:live|test)_[0-9A-Za-z]{20,}",
+    "\\bxox[abprs]-[A-Za-z0-9-]{10,}",
+    "\\bAIza[0-9A-Za-z_-]{35}",
+    "(?:api[_-]?key|secret|token|password|passwd)\\w*[\"']?\\s*[:=]\\s*[\"']?(?=[A-Za-z0-9_+/=-]*[0-9])(?=[A-Za-z0-9_+/=-]*[A-Za-z])[A-Za-z0-9_+/=-]{20,}"
+  ],
+  "allowMarker": "guard-allow",
+  "maxFileMB": 5
+}
