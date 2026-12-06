@@ -184,6 +184,7 @@ function buildFiles(c) {
   tpl('githooks/pre-push', '.githooks/pre-push', 0o755);
   tpl('githooks/guard.mjs', '.githooks/guard.mjs', 0o755);
   if (c.tools.includes('claude') || c.tools.includes('codex')) tpl('hooks/shell-guard.mjs', '.githooks/shell-guard.mjs', 0o755);
+  if (c.tools.includes('claude')) tpl('hooks/agent-guard.mjs', '.githooks/agent-guard.mjs', 0o755); // 하위 에이전트 확인(Claude Agent 도구)
 
   const cfg = JSON.parse(readTemplate('guard.config.template.json'));
   cfg.defaultBranch = c.branch;

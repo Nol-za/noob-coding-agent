@@ -57,6 +57,18 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.githooks/agent-guard.mjs"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
       }
     ]
   }

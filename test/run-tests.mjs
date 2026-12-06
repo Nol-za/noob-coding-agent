@@ -73,7 +73,7 @@ function testInit() {
     '.agents/skills/design/SKILL.md', '.agents/skills/review/SKILL.md',
     '.claude/agents/designer-premium.md', '.claude/agents/designer.md', '.claude/agents/reviewer-premium.md', '.claude/agents/reviewer.md',
     '.claude/settings.json', '.claude/skills/design/SKILL.md', '.claude/skills/review/SKILL.md',
-    '.codex/agents/designer.toml', '.codex/agents/reviewer.toml', '.codex/hooks.json', '.gitattributes', '.githooks/guard.mjs', '.githooks/pre-commit',
+    '.codex/agents/designer.toml', '.codex/agents/reviewer.toml', '.codex/hooks.json', '.gitattributes', '.githooks/agent-guard.mjs', '.githooks/guard.mjs', '.githooks/pre-commit',
     '.githooks/pre-push', '.githooks/shell-guard.mjs', '.gitignore', 'AGENTS.md', 'CLAUDE.md', 'LESSONS.md', 'PLAN.md',
     'STATE.md', 'design/DECISIONS.md', 'design/IDEA.md', 'design/proposal-template.md',
     'guard.config.json', 'plans/_TEMPLATE.md', 'project.config.json', 'reviews/README.md',
@@ -97,6 +97,10 @@ function testInit() {
   check(G, 'AGENTS.md 검토 절(OWNER가 요청할 때만, 자동 반영 안 함, decision.md)', agents.includes('## 검토') && agents.includes('OWNER가 요청할 때만 review 스킬') && agents.includes('자동 반영하지 않는다') && agents.includes('decision.md'));
   check(G, 'AGENTS.md 끼어들기·재개, 큰 번호 끝 세 줄, 시험 명령 바꾸면 보고', agents.includes('작업을 재개할까요?') && agents.includes('이어 하던 곳') && agents.includes('병합 commit') && agents.includes('project.config.json') && agents.includes('무엇을 왜 바꿨는지'));
   check(G, 'AGENTS.md 막이 파일 목록에 시험 명령 없음', !/막이 파일 고치기:.*(testCommand|project\.config)/.test(agents));
+  const subSec = agents.slice(agents.indexOf('## 하위 에이전트'), agents.indexOf('## OWNER 몫'));
+  check(G, "AGENTS.md 하위 에이전트 절(설계자·검토자·조율 작업자만, '혼자'는 세션이 직접, 그 밖은 OWNER '진행', 훅, 동시 작업자 1)",
+    agents.indexOf('## 하위 에이전트') > 0 && !agents.includes("## 방식이 '조율'일 때") &&
+    ['설계자·검토자', "'혼자'면", '세션이 직접', "'진행'을 받는다", '허락받은 수와 일만', '.githooks/agent-guard.mjs', '동시 작업자는 1', 'push하지 않는다'].every((s) => subSec.includes(s)), subSec);
   const stateLines = fs.readFileSync(path.join(A, 'STATE.md'), 'utf8').trimEnd().split('\n').length;
   check(G, `STATE.md 30줄 이내 (${stateLines}줄)`, stateLines <= 30);
   const s = JSON.parse(fs.readFileSync(path.join(A, '.claude/settings.json'), 'utf8'));
@@ -129,7 +133,7 @@ function testInit() {
   const C = mk('C');
   r = initRun([C, '--yes', '--tools', 'codex,gemini']);
   check(G, 'C(git 아님, codex,gemini) 종료 코드 0', r.status === 0, r.stderr);
-  check(G, 'C claude를 빼면 .claude·CLAUDE.md 없음', !exists(C, '.claude') && !exists(C, 'CLAUDE.md'));
+  check(G, 'C claude를 빼면 .claude·CLAUDE.md·agent-guard 없음', !exists(C, '.claude') && !exists(C, 'CLAUDE.md') && !exists(C, '.githooks/agent-guard.mjs'));
   check(G, 'C codex 훅·설계자·shell-guard·gemini 문서 있음', exists(C, '.codex/hooks.json') && exists(C, '.codex/agents/designer.toml') && exists(C, '.githooks/shell-guard.mjs') && exists(C, 'docs/noob-coding-agent/gemini.md'));
   check(G, 'C git 아니면 훅 경로 안내만', r.stdout.includes('git 저장소가 아니라'), r.stdout);
 
@@ -409,6 +413,64 @@ function testShellGuard() {
   return pass;
 }
 
+// ---------------------------------------------------------------- 4-2. agent-guard (하위 에이전트 확인)
+// 입력 꼴(2026-12-06 확인): https://code.claude.com/docs/en/hooks 의 Agent 도구(subagent_type, description, prompt, model)
+function testAgentGuard() {
+  const G = '4-2 agent-guard';
+  const BO = path.join(RUN, 'B'); // 방식 '조율'
+  const guard = path.join(A, '.githooks', 'agent-guard.mjs');
+  const Ag = (type, cwd = A, extra = {}) => ({
+    tool_name: 'Agent',
+    tool_input: { ...(type === undefined ? {} : { subagent_type: type }), description: '시험 일', prompt: '...', ...extra },
+    cwd,
+  });
+  const cases = [
+    // [설명, 입력(객체 또는 원문 문자열), 물어야 하면 true, 덧붙일 환경 변수]
+    ['designer', Ag('designer'), false],
+    ['designer-premium', Ag('designer-premium'), false],
+    ['reviewer', Ag('reviewer'), false],
+    ['reviewer-premium', Ag('reviewer-premium'), false],
+    ['designer + model 지정', Ag('designer', A, { model: 'opus' }), false],
+    ['general-purpose', Ag('general-purpose'), true],
+    ['종류 없음(general-purpose로 감)', Ag(undefined), true],
+    ['Explore', Ag('Explore'), true],
+    ['Plan', Ag('Plan'), true],
+    ['fork', Ag('fork'), true],
+    ['나중에 만든 정의(researcher)', Ag('researcher'), true],
+    ["worker, 방식 '혼자'", Ag('worker'), true],
+    ["worker, 방식 '조율'", Ag('worker', BO), false],
+    ["worker, '조율' 폴더를 CLAUDE_PROJECT_DIR로(입력 cwd는 하위 폴더)", Ag('worker', path.join(BO, 'src')), false, { CLAUDE_PROJECT_DIR: BO }],
+    ['다른 도구(Bash)', { tool_name: 'Bash', tool_input: { command: 'ls' }, cwd: A }, false],
+    ['BOM 붙은 입력 designer', `﻿${JSON.stringify(Ag('designer'))}`, false],
+    ['JSON이 아닌 입력', '{not json', true],
+    ['빈 입력', '', true],
+  ];
+  for (const [name, input, shouldAsk, env = {}] of cases) {
+    const raw = typeof input === 'string' ? input : JSON.stringify(input);
+    const r = run(process.execPath, [guard], { cwd: A, input: raw, env });
+    let asked = false;
+    let reason = '';
+    if (r.stdout.trim()) {
+      try {
+        const o = JSON.parse(r.stdout);
+        asked = o.hookSpecificOutput?.hookEventName === 'PreToolUse' && o.hookSpecificOutput?.permissionDecision === 'ask' && !!o.hookSpecificOutput?.permissionDecisionReason;
+        reason = o.hookSpecificOutput?.permissionDecisionReason || '';
+      } catch {
+        reason = `출력이 JSON 아님: ${r.stdout}`;
+      }
+    }
+    const ok = r.status === 0 && asked === shouldAsk && (shouldAsk || r.stdout === '');
+    check(G, `${shouldAsk ? '물음' : '그냥 띄움'}: ${name}`, ok, `exit=${r.status} asked=${asked} ${reason} ${r.stderr}`);
+  }
+  const r = run(process.execPath, [guard], { cwd: A, input: JSON.stringify(Ag('general-purpose', A, { description: '자료 조사' })) });
+  let reason = '';
+  try {
+    reason = JSON.parse(r.stdout).hookSpecificOutput.permissionDecisionReason;
+  } catch {}
+  check(G, "물을 때 까닭에 AGENTS.md 절·종류·하는 일을 적음(확인 창에 보임)", reason.includes("AGENTS.md '하위 에이전트'") && reason.includes('general-purpose') && reason.includes('자료 조사'), reason);
+  check(G, "막지 않고 묻기만 함('deny'를 쓰지 않음)",!fs.readFileSync(guard, 'utf8').includes("permissionDecision: 'deny'"));
+}
+
 // ---------------------------------------------------------------- 5. 설정 파일
 // 공식 문서에서 확인한 키(2026-12-03):
 //   Claude: https://code.claude.com/docs/en/settings , /settings-reference , /permissions , /hooks , /memory
@@ -464,6 +526,11 @@ function testSettings() {
         j.hooks.PreToolUse[0].matcher === 'Bash|PowerShell' && j.hooks.PreToolUse[0].hooks[0].onFailure === 'block' &&
         j.hooks.PreToolUse[0].hooks[0].args[0] === '${CLAUDE_PROJECT_DIR}/.githooks/shell-guard.mjs' &&
         (j.effortLevel === undefined || ['low', 'medium', 'high', 'xhigh'].includes(j.effortLevel)));
+      check(G, `Claude 하위 에이전트 훅(matcher Agent → agent-guard.mjs, 실패면 막음): ${path.relative(RUN, f)}`,
+        j.hooks.PreToolUse.length === 2 && j.hooks.PreToolUse[1].matcher === 'Agent' &&
+        j.hooks.PreToolUse[1].hooks[0].command === 'node' && j.hooks.PreToolUse[1].hooks[0].onFailure === 'block' &&
+        j.hooks.PreToolUse[1].hooks[0].args[0] === '${CLAUDE_PROJECT_DIR}/.githooks/agent-guard.mjs' &&
+        fs.existsSync(path.join(path.dirname(path.dirname(f)), '.githooks', 'agent-guard.mjs')), JSON.stringify(j.hooks.PreToolUse[1]));
       const badRules = j.permissions.deny.filter((x) => !/^(Read|Edit)\((\*\*\/|~\/|\.\/)[^()]+\)$/.test(x));
       check(G, `deny 규칙 꼴(Read/Edit + **/, ~/, ./): ${path.relative(RUN, f)}`, badRules.length === 0, badRules.join(', '));
       check(G, '.env.example은 deny에 없음', !j.permissions.deny.some((x) => x.includes('.env.example')));
@@ -733,6 +800,7 @@ try {
   testPreCommit();
   testPrePush();
   testShellGuard();
+  testAgentGuard();
   testSettings();
   testLF();
   testDesign();

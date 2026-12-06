@@ -35,6 +35,10 @@ noob-coding-agent: 초보·개인용 AI 코딩 에이전트 시작 키트. Claud
 
 방식(혼자 / 조율)·범위는 AGENTS.md 맨 위 줄을 말로 바꿔 달라고 하면 된다. 나중에 '조율'로 바꾸면 `init.mjs --mode orchestrate`를 다시 돌린다(작업자 정의만 추가됨).
 
+- **혼자**(기본): 대화 중인 세션이 조사·글쓰기·실험·코딩을 직접 한다. 하위 에이전트는 설계자·검토자만 띄운다.
+- **조율**: 여기에 단위마다 작업자 하나를 더한다(동시 1).
+- 어느 방식이든 그 밖에 일을 나눠 맡기는 하위 에이전트(general-purpose·Explore·fork 등)는 세션이 먼저 몇 개를 무엇에 쓸지 묻고, OWNER가 '진행'이라고 한 만큼만 띄운다. Claude에서는 훅 `agent-guard.mjs`가 그런 에이전트를 띄울 때마다 확인 창을 띄운다. 따로 정하지 않으면 Claude Code가 서로 겹치지 않는 일을 하위 에이전트 여럿에게 동시에 나눠 맡길 수 있어서, 키트가 이 상한을 둔다.
+
 ## 설계 단계
 ```
 OWNER: "설계 시작: …"
@@ -66,6 +70,7 @@ OWNER가 요청할 때만 쓴다. 어느 회사의 어느 모델이 들어와도
 | Claude 파일 도구 deny(비밀 파일 읽기, 막이 파일 고치기) | 강제(모든 모드) | 파일 도구에만 걸린다. 셸 명령은 아래 셸 훅이 본다 |
 | Claude `blockWritesOutsideWorkingDirectories`(작업 폴더 밖 Write/Edit 거절) | 강제 | 셸·MCP·훅이 쓰는 것은 못 막는다. Claude Code 2.1.314 이상 |
 | 셸 훅 `shell-guard.mjs`(Claude Bash·PowerShell, Codex Bash·apply_patch) | 실수 막이 | 명령 글자를 보는 차단 목록이라 우회된다(`grep -r`처럼 폴더 전체를 읽는 명령, 변수·스크립트 안의 경로 등) |
+| 하위 에이전트 훅 `agent-guard.mjs`(Claude `Agent`) | 확인 묻기 | 설계자·검토자(조율이면 작업자) 말고는 띄울 때마다 OWNER 확인 창. 막지는 않고, 동시 개수도 세지 않는다. Codex에는 없다(AGENTS.md 규칙만). `bypassPermissions` 모드에서 창이 뜨는지는 문서에 없다 |
 | Codex 샌드박스 `workspace-write` | 강제(Codex 쪽) | `.git`·`.codex`·`.agents`가 읽기 전용이라 commit 때 승인을 묻는다 |
 | git 훅(pre-commit, pre-push) | commit·push 때 강제 | `--no-verify`, 훅 경로를 바꾼 복제본, GitHub 화면 병합은 못 막는다 → GitHub 브랜치 보호(기본 브랜치에 PR·검사 필수)를 권한다 |
 
@@ -84,6 +89,7 @@ OWNER가 요청할 때만 쓴다. 어느 회사의 어느 모델이 들어와도
 - 세션 모델이 '설계자를 띄울 때 model·effort를 넘기지 않는다', '끝까지' 범위와 끼어들기·재개, WHEN/THEN 줄마다 시험을 두는 것을 규칙대로 하는지(규칙 글로만 정했다).
 - Codex가 `.codex/agents/*.toml`을 신뢰·승인 없이 읽는지(문서에 따로 적힌 요구는 없음), Codex `/hooks` 승인 흐름, Codex가 Windows에서 훅 명령을 어떤 셸로 돌리는지(문서에 없음. 명령은 `node .githooks/shell-guard.mjs`로 어느 셸에서나 돌게 했다).
 - Claude가 `.agents/skills`를 직접 읽는지(문서에 없음 → `.claude/skills/` 껍데기를 둠).
+- Claude Code를 실제로 켜서 `agent-guard.mjs`의 확인 창이 뜨는지(auto·`bypassPermissions` 모드 포함), Codex가 AGENTS.md '하위 에이전트' 규칙대로 묻는지(시험은 훅에 문서 꼴 입력을 넣어 본다).
 - Linux·macOS에서 init·훅 실행(실행 권한은 넣었다), Gemini/Antigravity 연결 전부.
 
 ## 키트 고치기
@@ -115,7 +121,7 @@ OWNER가 요청할 때만 쓴다. 어느 회사의 어느 모델이 들어와도
 | `design/IDEA.md`, `design/proposal-template.md`, `design/DECISIONS.md` | 설계 단계 틀 |
 | `reviews/README.md` | 독립 검토 기록 폴더 규칙과 요청서 꼴 |
 | `.agents/skills/design/SKILL.md`, `.agents/skills/review/SKILL.md` | 설계·검토 지시 원본(Codex·Antigravity가 읽는 자리) |
-| `.githooks/` (pre-commit, pre-push, guard.mjs, shell-guard.mjs), `guard.config.json` | git 훅과 그 설정, 셸 명령 막이 |
+| `.githooks/` (pre-commit, pre-push, guard.mjs, shell-guard.mjs, agent-guard.mjs), `guard.config.json` | git 훅과 그 설정, 셸 명령 막이, 하위 에이전트 확인(agent-guard는 Claude를 고르면) |
 | `.claude/settings.json`, `CLAUDE.md`(`@AGENTS.md`), `.claude/skills/{design,review}/SKILL.md`, `.claude/agents/{designer,designer-premium,reviewer,reviewer-premium}.md` | Claude를 고르면. 방식이 '조율'이면 `.claude/agents/worker.md`도 |
 | `.codex/hooks.json`, `.codex/agents/designer.toml`, `.codex/agents/reviewer.toml` | Codex를 고르면 |
 | `docs/noob-coding-agent/gemini.md` | Gemini를 고르면(메모만) |
@@ -132,6 +138,7 @@ git 저장소면 그 저장소에만 `core.hooksPath=.githooks`를 설정하고 
 
 ### 확인한 공식 문서 (2026-12-03)
 - Claude Code: https://code.claude.com/docs/en/hooks , /permissions , /permission-modes , /memory , /settings , /settings-reference , /sub-agents , /skills , /model-config
+  - 하위 에이전트 훅(2026-12-06): `/hooks`의 Agent 도구 입력(`subagent_type`)과 `permissionDecision: "ask"`, `/sub-agents`의 'subagent_type이 없으면 general-purpose로 감', `/permissions`의 `Agent(이름)` deny(허용 목록 꼴은 없어 훅으로 함)
 - Codex: https://learn.chatgpt.com/docs/hooks , /docs/agent-approvals-security , /docs/agent-configuration/agents-md , /docs/agent-configuration/subagents , /docs/build-skills , /docs/models , /docs/pricing
 - Antigravity: https://antigravity.google/docs/settings?tab=cli , /docs/models
 
